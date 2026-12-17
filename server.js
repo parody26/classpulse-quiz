@@ -7,14 +7,17 @@ const { SAMPLE_QUESTIONS } = require("./data/questions");
 const {
   computeLeaderboard,
   getTopScorers,
-  sanitizeQuestionsForStudent
+  sanitizeQuestionsForStudent,
+  cloneQuestions,
+  validateAndNormalizeQuestions
 } = require("./lib/quizEngine");
 
 function createQuizApp(options = {}) {
   const teacherPasscode = String(
     options.teacherPasscode || process.env.TEACHER_PASSCODE || "TEACHER123"
   );
-  const questions = options.questions || SAMPLE_QUESTIONS;
+  const defaultQuestions = cloneQuestions(options.questions || SAMPLE_QUESTIONS);
+  let questions = cloneQuestions(defaultQuestions);
   const minDurationSeconds = Number.isFinite(options.minDurationSeconds)
     ? options.minDurationSeconds
     : 15;
@@ -48,7 +51,7 @@ function createQuizApp(options = {}) {
       res.setHeader("Access-Control-Allow-Origin", reqOrigin);
       res.setHeader("Vary", "Origin");
     }
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
     res.setHeader(
       "Access-Control-Allow-Headers",
       "Content-Type, x-teacher-token, x-student-token"
@@ -353,6 +356,42 @@ function createQuizApp(options = {}) {
   });
 
   app.get("/api/teacher/state", requireTeacher, (_req, res) => {
+    autoEndIfExpired();
+    res.json(buildTeacherState());
+  });
+
+  function applyUpdatedQuestions(newQuestions) {
+    questions = cloneQuestions(newQuestions);
+    for (const student of state.participants.values()) {
+      student.answers = Array(questions.length).fill(null);
+      student.submitted = false;
+      student.submittedAt = null;
+      student.timeTakenMs = null;
+    }
+    broadcastState();
+  }
+
+  app.post("/api/teacher/questions", requireTeacher, (req, res) => {
+    if (state.status !== "waiting") {
+      return res.status(400).json({
+        error: "Questions can only be edited while waiting to start. Reset the session first."
+      });
+    }
+    const validation = validateAndNormalizeQuestions(req.body?.questions);
+    if (validation.error) {
+      return res.status(400).json({ error: validation.error });
+    }
+    applyUpdatedQuestions(validation.questions);
+    res.json(buildTeacherState());
+  });
+
+  app.post("/api/teacher/questions/reset", requireTeacher, (_req, res) => {
+    if (state.status !== "waiting") {
+      return res.status(400).json({
+        error: "Questions can only be reset while waiting to start. Reset the session first."
+      });
+    }
+    applyUpdatedQuestions(defaultQuestions);
     res.json(buildTeacherState());
   });
 

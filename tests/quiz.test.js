@@ -401,3 +401,145 @@ test("teacherOnlyPortal strictly serves teacher portal at / and disables student
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("Teacher can update questions and answer key before quiz starts and restore defaults", async () => {
+  const { server, clearQuizTimer } = createQuizApp({ teacherPasscode: "EDIT123" });
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  const port = server.address().port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const { teacherToken } = await fetch(`${baseUrl}/api/teacher/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passcode: "EDIT123" })
+    }).then((r) => r.json());
+
+    // Student joins while waiting (initially 10 questions)
+    const student = await fetch(`${baseUrl}/api/student/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Maya" })
+    }).then((r) => r.json());
+    assert.equal(student.state.questionCount, 10);
+
+    // Invalid question payload is rejected
+    const badUpdate = await fetch(`${baseUrl}/api/teacher/questions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-teacher-token": teacherToken
+      },
+      body: JSON.stringify({
+        questions: [{ topic: "Math", question: "2+2?", options: ["3", "4", ""], correctIndex: 1 }]
+      })
+    });
+    assert.equal(badUpdate.status, 400);
+
+    // Valid custom 2-question quiz with updated answer key
+    const customQuestions = [
+      {
+        topic: "Math",
+        question: "What is 6 x 7?",
+        options: ["36", "42", "48"],
+        correctIndex: 1
+      },
+      {
+        topic: "Science",
+        question: "What is H2O commonly known as?",
+        options: ["Salt", "Oxygen", "Water"],
+        correctIndex: 2
+      }
+    ];
+
+    const saveRes = await fetch(`${baseUrl}/api/teacher/questions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-teacher-token": teacherToken
+      },
+      body: JSON.stringify({ questions: customQuestions })
+    });
+    assert.equal(saveRes.status, 200);
+    const savedState = await saveRes.json();
+    assert.equal(savedState.questions.length, 2);
+    assert.equal(savedState.questions[0].question, "What is 6 x 7?");
+    assert.equal(savedState.questions[1].correctIndex, 2);
+
+    // Teacher starts quiz -> student gets updated 2 questions and cannot edit during run
+    await fetch(`${baseUrl}/api/teacher/start`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-teacher-token": teacherToken
+      },
+      body: JSON.stringify({ durationSeconds: 60 })
+    });
+
+    const editDuringRun = await fetch(`${baseUrl}/api/teacher/questions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-teacher-token": teacherToken
+      },
+      body: JSON.stringify({ questions: customQuestions })
+    });
+    assert.equal(editDuringRun.status, 400);
+
+    const mayaState = await fetch(`${baseUrl}/api/student/me`, {
+      headers: { "x-student-token": student.studentToken }
+    }).then((r) => r.json());
+    assert.equal(mayaState.questions.length, 2);
+    assert.equal(mayaState.questions[0].question, "What is 6 x 7?");
+    assert.equal("correctIndex" in mayaState.questions[0], false);
+
+    // Maya answers both using the custom answer key (1, 2)
+    await fetch(`${baseUrl}/api/student/answer`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-student-token": student.studentToken
+      },
+      body: JSON.stringify({ questionIndex: 0, optionIndex: 1 })
+    });
+    await fetch(`${baseUrl}/api/student/answer`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-student-token": student.studentToken
+      },
+      body: JSON.stringify({ questionIndex: 1, optionIndex: 2 })
+    });
+    await fetch(`${baseUrl}/api/student/submit`, {
+      method: "POST",
+      headers: { "x-student-token": student.studentToken }
+    });
+
+    await fetch(`${baseUrl}/api/teacher/end`, {
+      method: "POST",
+      headers: { "x-teacher-token": teacherToken }
+    });
+
+    const mayaResult = await fetch(`${baseUrl}/api/student/me`, {
+      headers: { "x-student-token": student.studentToken }
+    }).then((r) => r.json());
+    assert.equal(mayaResult.result.correctCount, 2);
+    assert.equal(mayaResult.result.totalQuestions, 2);
+    assert.equal(mayaResult.result.accuracyPercent, 100);
+
+    // Reset session and restore default 10 sample questions
+    await fetch(`${baseUrl}/api/teacher/reset`, {
+      method: "POST",
+      headers: { "x-teacher-token": teacherToken }
+    });
+    const restored = await fetch(`${baseUrl}/api/teacher/questions/reset`, {
+      method: "POST",
+      headers: { "x-teacher-token": teacherToken }
+    }).then((r) => r.json());
+    assert.equal(restored.questions.length, 10);
+  } finally {
+    clearQuizTimer();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

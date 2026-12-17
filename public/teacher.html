@@ -146,13 +146,30 @@
         <div class="card" style="margin-top: 20px">
           <div class="row-between" style="margin-bottom: 14px">
             <div>
-              <h2 class="card-title" style="font-size: 19px">Sample Quiz Questions (10 MCQs)</h2>
-              <p class="card-subtitle">Each question has 3 options. Correct answers are hidden from students until time ends.</p>
+              <h2 class="card-title" style="font-size: 19px">
+                Quiz Questions &amp; Answer Key (<span id="editor-q-count">10</span> MCQs)
+              </h2>
+              <p class="card-subtitle">
+                Edit any question, its 3 options, or pick the correct answer key. Students cannot see answers until time ends.
+              </p>
             </div>
-            <button id="toggle-preview-btn" type="button" class="btn btn-ghost btn-sm">
-              Hide Preview
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button id="add-question-btn" type="button" class="btn btn-ghost btn-sm">
+                + Add Question
+              </button>
+              <button id="restore-questions-btn" type="button" class="btn btn-ghost btn-sm">
+                Restore 10 Samples
+              </button>
+              <button id="save-questions-btn" type="button" class="btn btn-emerald btn-sm">
+                Save Questions
+              </button>
+              <button id="toggle-preview-btn" type="button" class="btn btn-ghost btn-sm">
+                Hide Editor
+              </button>
+            </div>
           </div>
+          <div id="questions-editor-error" class="error-banner hidden" style="margin-bottom: 12px"></div>
+          <div id="questions-editor-success" class="success-banner hidden" style="margin-bottom: 12px"></div>
           <div id="teacher-question-preview" class="questions-stack"></div>
         </div>
       </section>

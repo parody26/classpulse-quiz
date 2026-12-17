@@ -15,7 +15,9 @@ let teacherToken = sessionStorage.getItem(STORAGE_KEY_TEACHER_TOKEN) || null;
 let currentState = null;
 let clockOffsetMs = 0;
 let previewVisible = true;
-let renderedPreviewSession = "";
+let renderedQuestionsSignature = "";
+let draftQuestions = [];
+let hasUnsavedQuestions = false;
 
 const el = {
   statusPill: document.getElementById("status-pill"),
@@ -44,6 +46,12 @@ const el = {
   lobbyRoster: document.getElementById("lobby-roster"),
   lobbyEmpty: document.getElementById("lobby-empty"),
   togglePreviewBtn: document.getElementById("toggle-preview-btn"),
+  editorQCount: document.getElementById("editor-q-count"),
+  addQuestionBtn: document.getElementById("add-question-btn"),
+  restoreQuestionsBtn: document.getElementById("restore-questions-btn"),
+  saveQuestionsBtn: document.getElementById("save-questions-btn"),
+  questionsEditorError: document.getElementById("questions-editor-error"),
+  questionsEditorSuccess: document.getElementById("questions-editor-success"),
   teacherQuestionPreview: document.getElementById("teacher-question-preview"),
 
   teacherLiveTimer: document.getElementById("teacher-live-timer"),
@@ -119,32 +127,82 @@ function updateLiveTimerUI() {
   el.teacherTimeBar.style.width = `${pct}%`;
 }
 
-function renderQuestionPreview(state) {
-  if (renderedPreviewSession === state.sessionId || !Array.isArray(state.questions)) return;
-  renderedPreviewSession = state.sessionId;
+function cloneDraftQuestions(list) {
+  return (list || []).map((q) => ({
+    topic: q.topic || "General",
+    question: q.question || "",
+    options: Array.isArray(q.options) ? [...q.options] : ["", "", ""],
+    correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : 0
+  }));
+}
 
-  el.teacherQuestionPreview.innerHTML = state.questions
+function setUnsavedQuestions(dirty) {
+  hasUnsavedQuestions = dirty;
+  el.saveQuestionsBtn.textContent = dirty ? "Save Questions*" : "Save Questions";
+}
+
+function renderQuestionEditor() {
+  el.editorQCount.textContent = String(draftQuestions.length);
+  const disableRemove = draftQuestions.length <= 1;
+
+  el.teacherQuestionPreview.innerHTML = draftQuestions
     .map(
-      (q, idx) => `
-      <article class="question-card" style="box-shadow: none">
-        <div class="question-header">
-          <span class="q-number">Question ${idx + 1}</span>
-          <span class="q-topic">${escapeHtml(q.topic || "General")}</span>
+      (q, qIdx) => `
+      <article class="editor-card" data-q-index="${qIdx}">
+        <div class="editor-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
+            <span class="q-number">Question ${qIdx + 1}</span>
+            <input
+              type="text"
+              class="input editor-topic-input"
+              data-field="topic"
+              data-q="${qIdx}"
+              value="${escapeHtml(q.topic)}"
+              placeholder="Topic (e.g., Science)"
+              maxlength="40"
+            />
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            data-remove-q="${qIdx}"
+            ${disableRemove ? "disabled" : ""}
+          >
+            Remove
+          </button>
         </div>
-        <h3 class="question-text" style="font-size: 15.5px">${escapeHtml(q.question)}</h3>
+
+        <textarea
+          class="editor-textarea"
+          data-field="question"
+          data-q="${qIdx}"
+          placeholder="Enter question text..."
+        >${escapeHtml(q.question)}</textarea>
+
         <div class="options-list">
-          ${q.options
-            .map((opt, optIdx) => {
-              const isCorrect = optIdx === q.correctIndex;
+          ${[0, 1, 2]
+            .map((optIdx) => {
+              const isCorrect = q.correctIndex === optIdx;
               return `
-                <div class="option-btn ${isCorrect ? "correct" : ""}" style="cursor: default">
+                <div class="editor-option-row ${isCorrect ? "is-correct" : ""}" data-row-q="${qIdx}" data-row-opt="${optIdx}">
                   <span class="option-letter">${LETTERS[optIdx]}</span>
-                  <span>${escapeHtml(opt)}</span>
-                  ${
-                    isCorrect
-                      ? `<span class="tag tag-green" style="margin-left:auto">Correct</span>`
-                      : ""
-                  }
+                  <input
+                    type="text"
+                    class="editor-option-input"
+                    data-field="option"
+                    data-q="${qIdx}"
+                    data-opt="${optIdx}"
+                    value="${escapeHtml(q.options[optIdx] || "")}"
+                    placeholder="Option ${LETTERS[optIdx]}"
+                  />
+                  <button
+                    type="button"
+                    class="answer-key-toggle"
+                    data-set-correct-q="${qIdx}"
+                    data-set-correct-opt="${optIdx}"
+                  >
+                    ${isCorrect ? "✓ Correct Key" : "Mark Correct"}
+                  </button>
                 </div>
               `;
             })
@@ -154,6 +212,16 @@ function renderQuestionPreview(state) {
     `
     )
     .join("");
+}
+
+function syncQuestionEditorFromState(state) {
+  if (!Array.isArray(state.questions)) return;
+  const sig = `${state.sessionId}:${JSON.stringify(state.questions)}`;
+  if (hasUnsavedQuestions || renderedQuestionsSignature === sig) return;
+
+  renderedQuestionsSignature = sig;
+  draftQuestions = cloneDraftQuestions(state.questions);
+  renderQuestionEditor();
 }
 
 function renderWaiting(state) {
@@ -173,7 +241,7 @@ function renderWaiting(state) {
     })
     .join("");
 
-  renderQuestionPreview(state);
+  syncQuestionEditorFromState(state);
 }
 
 function renderRunning(state) {
@@ -439,13 +507,172 @@ el.copyLinkBtn.addEventListener("click", async () => {
 el.togglePreviewBtn.addEventListener("click", () => {
   previewVisible = !previewVisible;
   el.teacherQuestionPreview.classList.toggle("hidden", !previewVisible);
-  el.togglePreviewBtn.textContent = previewVisible ? "Hide Preview" : "Show Preview";
+  el.togglePreviewBtn.textContent = previewVisible ? "Hide Editor" : "Show Editor";
+});
+
+// Question & Answer Key Editor Handlers
+function clearEditorBanners() {
+  el.questionsEditorError.classList.add("hidden");
+  el.questionsEditorSuccess.classList.add("hidden");
+}
+
+el.teacherQuestionPreview.addEventListener("input", (e) => {
+  const target = e.target;
+  const field = target.dataset.field;
+  const qIdx = Number(target.dataset.q);
+  if (!field || !Number.isInteger(qIdx) || !draftQuestions[qIdx]) return;
+
+  clearEditorBanners();
+  if (field === "topic") {
+    draftQuestions[qIdx].topic = target.value;
+  } else if (field === "question") {
+    draftQuestions[qIdx].question = target.value;
+  } else if (field === "option") {
+    const optIdx = Number(target.dataset.opt);
+    draftQuestions[qIdx].options[optIdx] = target.value;
+  }
+  setUnsavedQuestions(true);
+});
+
+el.teacherQuestionPreview.addEventListener("click", (e) => {
+  const correctBtn = e.target.closest("[data-set-correct-q]");
+  if (correctBtn) {
+    const qIdx = Number(correctBtn.dataset.setCorrectQ);
+    const optIdx = Number(correctBtn.dataset.setCorrectOpt);
+    if (!draftQuestions[qIdx]) return;
+
+    clearEditorBanners();
+    draftQuestions[qIdx].correctIndex = optIdx;
+    setUnsavedQuestions(true);
+
+    const card = el.teacherQuestionPreview.querySelector(`[data-q-index="${qIdx}"]`);
+    if (card) {
+      card.querySelectorAll(".editor-option-row").forEach((row) => {
+        const isMatch = Number(row.dataset.rowOpt) === optIdx;
+        row.classList.toggle("is-correct", isMatch);
+        const btn = row.querySelector(".answer-key-toggle");
+        if (btn) btn.textContent = isMatch ? "✓ Correct Key" : "Mark Correct";
+      });
+    }
+    return;
+  }
+
+  const removeBtn = e.target.closest("[data-remove-q]");
+  if (removeBtn && draftQuestions.length > 1) {
+    const qIdx = Number(removeBtn.dataset.removeQ);
+    clearEditorBanners();
+    draftQuestions.splice(qIdx, 1);
+    setUnsavedQuestions(true);
+    renderQuestionEditor();
+  }
+});
+
+el.addQuestionBtn.addEventListener("click", () => {
+  clearEditorBanners();
+  if (draftQuestions.length >= 50) {
+    el.questionsEditorError.textContent = "Maximum 50 questions allowed.";
+    el.questionsEditorError.classList.remove("hidden");
+    return;
+  }
+  draftQuestions.push({
+    topic: "General",
+    question: "",
+    options: ["", "", ""],
+    correctIndex: 0
+  });
+  setUnsavedQuestions(true);
+  if (!previewVisible) {
+    previewVisible = true;
+    el.teacherQuestionPreview.classList.remove("hidden");
+    el.togglePreviewBtn.textContent = "Hide Editor";
+  }
+  renderQuestionEditor();
+  const lastCard = el.teacherQuestionPreview.lastElementChild;
+  if (lastCard) {
+    lastCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    lastCard.querySelector("textarea")?.focus();
+  }
+});
+
+async function saveQuestionsToServer() {
+  if (!teacherToken) return false;
+  clearEditorBanners();
+  el.saveQuestionsBtn.disabled = true;
+  el.saveQuestionsBtn.textContent = "Saving...";
+
+  try {
+    const res = await apiFetch("/api/teacher/questions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-teacher-token": teacherToken
+      },
+      body: JSON.stringify({ questions: draftQuestions })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Could not save questions.");
+    }
+    setUnsavedQuestions(false);
+    renderedQuestionsSignature = "";
+    applyState(data);
+    el.questionsEditorSuccess.textContent = `Saved ${data.questions.length} question${
+      data.questions.length === 1 ? "" : "s"
+    } & answer key!`;
+    el.questionsEditorSuccess.classList.remove("hidden");
+    return true;
+  } catch (err) {
+    el.questionsEditorError.textContent = err.message;
+    el.questionsEditorError.classList.remove("hidden");
+    return false;
+  } finally {
+    el.saveQuestionsBtn.disabled = false;
+    setUnsavedQuestions(hasUnsavedQuestions);
+  }
+}
+
+el.saveQuestionsBtn.addEventListener("click", saveQuestionsToServer);
+
+el.restoreQuestionsBtn.addEventListener("click", async () => {
+  if (!teacherToken) return;
+  clearEditorBanners();
+  el.restoreQuestionsBtn.disabled = true;
+  try {
+    const res = await apiFetch("/api/teacher/questions/reset", {
+      method: "POST",
+      headers: { "x-teacher-token": teacherToken }
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Could not restore sample questions.");
+    }
+    setUnsavedQuestions(false);
+    renderedQuestionsSignature = "";
+    applyState(data);
+    el.questionsEditorSuccess.textContent = "Restored the 10 default sample questions & answer key.";
+    el.questionsEditorSuccess.classList.remove("hidden");
+  } catch (err) {
+    el.questionsEditorError.textContent = err.message;
+    el.questionsEditorError.classList.remove("hidden");
+  } finally {
+    el.restoreQuestionsBtn.disabled = false;
+  }
 });
 
 // Teacher Controls: Start, End, Reset, Export CSV
 el.startQuizBtn.addEventListener("click", async () => {
   if (!teacherToken) return;
   el.startError.classList.add("hidden");
+
+  if (hasUnsavedQuestions) {
+    const savedOk = await saveQuestionsToServer();
+    if (!savedOk) {
+      el.startError.textContent = "Please fix the question editor errors before starting.";
+      el.startError.classList.remove("hidden");
+      return;
+    }
+  }
+
   const durationSeconds = Number(el.customDurationInput.value);
 
   el.startQuizBtn.disabled = true;

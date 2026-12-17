@@ -31,9 +31,11 @@ const el = {
   studentNameInput: document.getElementById("student-name"),
   joinBtn: document.getElementById("join-btn"),
   joinError: document.getElementById("join-error"),
+  joinQuestionCount: document.getElementById("join-question-count"),
   lobbyCountJoin: document.getElementById("lobby-count-join"),
 
   waitingStudentName: document.getElementById("waiting-student-name"),
+  waitingQuestionCount: document.getElementById("waiting-question-count"),
   waitingDuration: document.getElementById("waiting-duration"),
   waitingParticipants: document.getElementById("waiting-participants"),
 
@@ -285,6 +287,7 @@ function applyState(state) {
 
   // If this payload is only public lobby state (not authenticated as student)
   if (state.role !== "student" || !state.student) {
+    el.joinQuestionCount.textContent = String(state.questionCount || 10);
     el.lobbyCountJoin.textContent = String(state.participantCount || 0);
     if (state.status === "ended") {
       el.joinError.textContent =
@@ -301,6 +304,7 @@ function applyState(state) {
 
   if (state.status === "waiting") {
     el.waitingStudentName.textContent = state.student.name;
+    el.waitingQuestionCount.textContent = String(state.questionCount || 10);
     el.waitingDuration.textContent = formatCountdown(state.durationSeconds * 1000);
     el.waitingParticipants.textContent = String(state.participantCount);
     showOnlyView(el.viewWaiting);
