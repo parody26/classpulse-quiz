@@ -362,3 +362,42 @@ test("Global server supports health check, CORS preflight, and optional teacherL
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("teacherOnlyPortal strictly serves teacher portal at / and disables student UI pages", async () => {
+  const { server, clearQuizTimer } = createQuizApp({
+    teacherPasscode: "RENDER1",
+    teacherOnlyPortal: true,
+    studentPortalUrl: "https://classpulse-quiz.vercel.app"
+  });
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  const port = server.address().port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const rootHtml = await fetch(`${baseUrl}/`).then((r) => r.text());
+    assert.ok(rootHtml.includes("Teacher Control Deck"));
+    assert.ok(!rootHtml.includes("Join Classroom Quiz"));
+
+    const indexHtml = await fetch(`${baseUrl}/index.html`).then((r) => r.text());
+    assert.ok(indexHtml.includes("Teacher Control Deck"));
+
+    const studentScript = await fetch(`${baseUrl}/js/student.js`);
+    assert.equal(studentScript.status, 404);
+
+    const configScript = await fetch(`${baseUrl}/js/config.js`).then((r) => r.text());
+    assert.ok(configScript.includes("https://classpulse-quiz.vercel.app"));
+    assert.ok(configScript.includes('"teacherOnlyPortal":true'));
+
+    // Student API endpoints remain active for the Vercel frontend
+    const joinRes = await fetch(`${baseUrl}/api/student/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Vercel Student" })
+    });
+    assert.equal(joinRes.status, 201);
+  } finally {
+    clearQuizTimer();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

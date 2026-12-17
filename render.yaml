@@ -9,5 +9,9 @@ services:
     envVars:
       - key: TEACHER_PASSCODE
         sync: false
+      - key: TEACHER_ONLY_PORTAL
+        value: "true"
+      - key: STUDENT_PORTAL_URL
+        sync: false
       - key: CORS_ORIGIN
         value: "*"

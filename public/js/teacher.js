@@ -34,6 +34,7 @@ const el = {
   loginBtn: document.getElementById("login-btn"),
 
   studentLinkInput: document.getElementById("student-link-input"),
+  studentViewLink: document.getElementById("student-view-link"),
   copyLinkBtn: document.getElementById("copy-link-btn"),
   durationPresets: document.getElementById("duration-presets"),
   customDurationInput: document.getElementById("custom-duration-input"),
@@ -65,7 +66,18 @@ const el = {
   resetQuizBtn: document.getElementById("reset-quiz-btn")
 };
 
-el.studentLinkInput.value = getStudentPortalUrl();
+const configuredStudentUrl = window.QUIZ_CONFIG?.studentPortalUrl || "";
+const isTeacherOnlyHost = Boolean(window.QUIZ_CONFIG?.teacherOnlyPortal);
+if (configuredStudentUrl) {
+  const normalizedUrl = getStudentPortalUrl();
+  el.studentLinkInput.value = normalizedUrl;
+  el.studentViewLink.href = normalizedUrl;
+} else if (isTeacherOnlyHost) {
+  el.studentLinkInput.value = "Share your Vercel Student Portal URL";
+  el.studentViewLink.classList.add("hidden");
+} else {
+  el.studentLinkInput.value = getStudentPortalUrl();
+}
 
 function saveTeacherToken(token) {
   teacherToken = token;

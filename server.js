@@ -25,6 +25,15 @@ function createQuizApp(options = {}) {
     .filter(Boolean);
   const teacherLocalOnly =
     options.teacherLocalOnly ?? process.env.TEACHER_LOCAL_ONLY === "true";
+  const teacherOnlyPortal =
+    options.teacherOnlyPortal ??
+    (process.env.TEACHER_ONLY_PORTAL === "true" ||
+      (process.env.RENDER === "true" && process.env.TEACHER_ONLY_PORTAL !== "false"));
+  const studentPortalUrl = String(
+    options.studentPortalUrl ?? process.env.STUDENT_PORTAL_URL ?? ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
 
   const app = express();
   app.set("trust proxy", 1);
@@ -73,6 +82,28 @@ function createQuizApp(options = {}) {
   app.get("/teacher.html", guardTeacherLocalOnly, (_req, res) => {
     res.sendFile(path.join(__dirname, "public", "teacher.html"));
   });
+
+  app.get("/js/config.js", (_req, res) => {
+    res.type("application/javascript");
+    res.send(
+      `window.QUIZ_CONFIG = window.QUIZ_CONFIG || ${JSON.stringify({
+        apiBaseUrl: "",
+        studentPortalUrl,
+        teacherOnlyPortal
+      })};\n`
+    );
+  });
+
+  if (teacherOnlyPortal) {
+    const serveTeacherPortal = (_req, res) => {
+      res.sendFile(path.join(__dirname, "public", "teacher.html"));
+    };
+    app.get("/", guardTeacherLocalOnly, serveTeacherPortal);
+    app.get("/index.html", guardTeacherLocalOnly, serveTeacherPortal);
+    app.get("/js/student.js", (_req, res) => {
+      res.status(404).type("text/plain").send("Student portal is disabled on this host.");
+    });
+  }
 
   app.use(express.static(path.join(__dirname, "public")));
 
