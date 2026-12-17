@@ -150,7 +150,6 @@ function renderQuestionsIfNeeded(state) {
       <article class="question-card" id="question-card-${qIndex}">
         <div class="question-header">
           <span class="q-number">Question ${qIndex + 1} of ${state.questions.length}</span>
-          <span class="q-topic">${escapeHtml(q.topic || "General")}</span>
         </div>
         <h2 class="question-text">${escapeHtml(q.question)}</h2>
         <div class="options-list">
@@ -239,7 +238,7 @@ function renderResults(state) {
       return `
         <article class="question-card" style="box-shadow: none">
           <div class="question-header">
-            <span class="q-number">Question ${idx + 1} • ${escapeHtml(q.topic || "General")}</span>
+            <span class="q-number">Question ${idx + 1}</span>
             ${statusTag}
           </div>
           <h3 class="question-text" style="font-size: 15.5px">${escapeHtml(q.question)}</h3>

@@ -14,7 +14,7 @@ const LETTERS = ["A", "B", "C"];
 let teacherToken = sessionStorage.getItem(STORAGE_KEY_TEACHER_TOKEN) || null;
 let currentState = null;
 let clockOffsetMs = 0;
-let previewVisible = true;
+let previewVisible = false;
 let renderedQuestionsSignature = "";
 let draftQuestions = [];
 let hasUnsavedQuestions = false;
@@ -150,18 +150,7 @@ function renderQuestionEditor() {
       (q, qIdx) => `
       <article class="editor-card" data-q-index="${qIdx}">
         <div class="editor-header">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
-            <span class="q-number">Question ${qIdx + 1}</span>
-            <input
-              type="text"
-              class="input editor-topic-input"
-              data-field="topic"
-              data-q="${qIdx}"
-              value="${escapeHtml(q.topic)}"
-              placeholder="Topic (e.g., Science)"
-              maxlength="40"
-            />
-          </div>
+          <span class="q-number">Question ${qIdx + 1}</span>
           <button
             type="button"
             class="btn btn-ghost btn-sm"
