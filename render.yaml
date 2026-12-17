@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: classpulse-quiz-server
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: TEACHER_PASSCODE
+        sync: false
+      - key: CORS_ORIGIN
+        value: "*"

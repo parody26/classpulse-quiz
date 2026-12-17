@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClassPulse Quiz — Student Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/" class="brand">
+          <div class="brand-mark">Q</div>
+          <div>
+            <div class="brand-title">ClassPulse Quiz</div>
+            <div class="brand-sub">Student Portal</div>
+          </div>
+        </a>
+        <div class="topbar-right">
+          <span id="status-pill" class="status-pill waiting">
+            <span class="status-dot"></span>
+            <span id="status-text">Connecting...</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container container-narrow">
+      <!-- 1. Name-Only Join View -->
+      <section id="view-join" class="card auth-card hidden">
+        <h1 class="card-title">Join Classroom Quiz</h1>
+        <p class="card-subtitle">
+          Enter your name below to join. Your teacher will start the quiz when everyone is ready.
+        </p>
+
+        <div class="meta-row">
+          <span class="chip"><strong>10</strong> MCQs</span>
+          <span class="chip"><strong>3</strong> Options each</span>
+          <span class="chip"><strong id="lobby-count-join">0</strong> Joined</span>
+        </div>
+
+        <form id="join-form" class="field">
+          <label for="student-name" class="label">Your Name</label>
+          <input
+            id="student-name"
+            name="name"
+            type="text"
+            class="input"
+            placeholder="e.g., Aarav Sharma"
+            maxlength="40"
+            autocomplete="name"
+            required
+            autofocus
+          />
+          <div id="join-error" class="error-banner hidden"></div>
+          <div class="field">
+            <button id="join-btn" type="submit" class="btn btn-primary btn-block">
+              Join Quiz
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 2. Waiting Lobby View (Student cannot start the quiz) -->
+      <section id="view-waiting" class="card lobby-hero hidden">
+        <div class="pulse-badge" aria-hidden="true">⏳</div>
+        <h1 class="card-title">You're in, <span id="waiting-student-name"></span>!</h1>
+        <p class="card-subtitle" style="max-width: 460px; margin: 10px auto 0">
+          Waiting for your teacher to start the quiz. Keep this window open—questions will appear automatically as soon as the quiz begins.
+        </p>
+
+        <div class="meta-row" style="justify-content: center; margin-top: 24px">
+          <span class="chip"><strong>10</strong> Questions</span>
+          <span class="chip">Duration: <strong id="waiting-duration">03:00</strong></span>
+          <span class="chip"><strong id="waiting-participants">1</strong> Classmates Ready</span>
+        </div>
+      </section>
+
+      <!-- 3. Active Quiz View -->
+      <section id="view-quiz" class="hidden">
+        <div class="quiz-hud">
+          <div class="quiz-hud-top">
+            <div>
+              <div class="small muted">
+                Student: <strong id="hud-student-name" style="color: var(--text)"></strong>
+              </div>
+              <div class="small" style="margin-top: 2px; font-weight: 600">
+                Answered <span id="hud-answered">0</span> of <span id="hud-total">10</span>
+                <span id="save-indicator" class="muted" style="font-weight: 500; margin-left: 8px"></span>
+              </div>
+            </div>
+            <div id="quiz-timer" class="timer-box mono">03:00</div>
+          </div>
+
+          <div class="progress-track">
+            <div id="quiz-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="q-nav" class="q-nav" aria-label="Question navigator"></div>
+        </div>
+
+        <div id="questions-container" class="questions-stack"></div>
+
+        <div class="submit-bar">
+          <div>
+            <div style="font-weight: 700; font-size: 15px">Ready to finish?</div>
+            <div id="submit-hint" class="small muted">
+              Your answers are saved automatically as you click.
+            </div>
+          </div>
+          <button id="submit-quiz-btn" type="button" class="btn btn-emerald">
+            Submit Responses
+          </button>
+        </div>
+        <div id="submit-confirm-banner" class="info-banner hidden" style="margin-top: 12px">
+          <div class="row-between">
+            <span id="submit-confirm-text"></span>
+            <div style="display: flex; gap: 8px">
+              <button id="confirm-submit-yes" type="button" class="btn btn-emerald btn-sm">
+                Yes, Submit Now
+              </button>
+              <button id="confirm-submit-no" type="button" class="btn btn-ghost btn-sm">
+                Keep Reviewing
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Submitted Early (Waiting for Timer to End) -->
+      <section id="view-submitted" class="card lobby-hero hidden">
+        <div
+          class="pulse-badge"
+          style="background: var(--emerald-soft); color: var(--emerald)"
+          aria-hidden="true"
+        >
+          ✓
+        </div>
+        <h1 class="card-title">Responses Recorded!</h1>
+        <p class="card-subtitle" style="max-width: 480px; margin: 10px auto 0">
+          Great job, <strong id="submitted-student-name"></strong>. Your responses are safely locked in. Your final <strong>rank and score</strong> will appear automatically once the quiz time ends.
+        </p>
+
+        <div class="meta-row" style="justify-content: center; margin-top: 22px">
+          <span class="chip">Answered: <strong id="submitted-answered">10 / 10</strong></span>
+          <span class="chip">Your Time: <strong id="submitted-time" class="mono">00:00.0</strong></span>
+          <span class="chip">Time Left: <strong id="submitted-remaining" class="mono">00:00</strong></span>
+        </div>
+      </section>
+
+      <!-- 5. Final Results (Rank, Score, and Answer Review) -->
+      <section id="view-results" class="hidden">
+        <div class="result-hero">
+          <div class="row-between">
+            <div>
+              <span
+                class="tag"
+                style="background: rgba(255, 255, 255, 0.18); color: #fff"
+              >
+                Quiz Completed
+              </span>
+              <h1 style="margin: 10px 0 4px; font-size: 26px; font-weight: 800">
+                Well done, <span id="result-student-name"></span>!
+              </h1>
+              <p style="margin: 0; color: rgba(255, 255, 255, 0.82); font-size: 14px">
+                Ranked 1st by accuracy, 2nd by completion time.
+              </p>
+            </div>
+            <div id="result-medal" style="font-size: 42px" aria-hidden="true">🏅</div>
+          </div>
+
+          <div class="result-hero-grid">
+            <div class="stat-glass">
+              <div class="stat-glass-label">Your Rank</div>
+              <div id="result-rank" class="stat-glass-value mono">#1</div>
+              <div id="result-out-of" class="stat-glass-sub">out of 1 student</div>
+            </div>
+            <div class="stat-glass">
+              <div class="stat-glass-label">Your Score</div>
+              <div id="result-score" class="stat-glass-value mono">0 / 10</div>
+              <div id="result-accuracy" class="stat-glass-sub">0% Accuracy</div>
+            </div>
+            <div class="stat-glass">
+              <div class="stat-glass-label">Time Taken</div>
+              <div id="result-time" class="stat-glass-value mono">00:00.0</div>
+              <div id="result-status-sub" class="stat-glass-sub">Submitted</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-compact">
+          <div class="row-between" style="margin-bottom: 14px">
+            <div>
+              <h2 style="margin: 0; font-size: 18px">Answer Review</h2>
+              <p class="small muted" style="margin: 2px 0 0">
+                Check each question and see the correct options.
+              </p>
+            </div>
+            <button id="join-new-session-btn" type="button" class="btn btn-ghost btn-sm hidden">
+              Join Next Session
+            </button>
+          </div>
+          <div id="review-list" class="questions-stack"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/js/config.js"></script>
+    <script type="module" src="/js/student.js"></script>
+  </body>
+</html>

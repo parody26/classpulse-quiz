@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClassPulse Quiz — Teacher Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="/teacher" class="brand">
+          <div class="brand-mark">T</div>
+          <div>
+            <div class="brand-title">ClassPulse Quiz</div>
+            <div class="brand-sub">Teacher Control Deck</div>
+          </div>
+        </a>
+        <div class="topbar-right">
+          <span id="status-pill" class="status-pill waiting">
+            <span class="status-dot"></span>
+            <span id="status-text">Connecting...</span>
+          </span>
+          <a href="/" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">
+            Student View ↗
+          </a>
+          <button id="teacher-logout-btn" type="button" class="btn btn-ghost btn-sm hidden">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- 1. Teacher Login Gate -->
+      <section id="view-login" class="card auth-card">
+        <h1 class="card-title">Teacher Sign In</h1>
+        <p class="card-subtitle">
+          Enter your teacher passcode to manage the quiz, start the timer, and view the Top 10 scorers.
+        </p>
+
+        <form id="login-form" class="field">
+          <label for="teacher-passcode" class="label">Teacher Passcode</label>
+          <div class="input-group">
+            <input
+              id="teacher-passcode"
+              type="password"
+              class="input"
+              placeholder="Enter passcode"
+              autocomplete="current-password"
+              required
+              autofocus
+            />
+            <button id="toggle-pass-btn" type="button" class="btn btn-ghost">Show</button>
+          </div>
+          <div class="small muted" style="margin-top: 8px">
+          </div>
+          <div id="login-error" class="error-banner hidden"></div>
+          <div class="field">
+            <button id="login-btn" type="submit" class="btn btn-primary btn-block">
+              Unlock Teacher Portal
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 2. Teacher Waiting / Setup View -->
+      <section id="view-waiting" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h1 class="card-title">Quiz Launchpad</h1>
+            <p class="card-subtitle">
+              Only you can start this quiz. Set the timer duration and start when your students have joined.
+            </p>
+
+            <div class="field">
+              <label class="label">Student Join Link</label>
+              <div class="input-group">
+                <input id="student-link-input" type="text" class="input mono" readonly />
+                <button id="copy-link-btn" type="button" class="btn btn-ghost">Copy</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="label">Quiz Duration</label>
+              <div class="preset-group" id="duration-presets">
+                <button type="button" class="preset-btn" data-sec="60">1 min</button>
+                <button type="button" class="preset-btn" data-sec="120">2 min</button>
+                <button type="button" class="preset-btn active" data-sec="180">3 min</button>
+                <button type="button" class="preset-btn" data-sec="300">5 min</button>
+                <button type="button" class="preset-btn" data-sec="600">10 min</button>
+              </div>
+              <div class="input-group" style="margin-top: 10px">
+                <input
+                  id="custom-duration-input"
+                  type="number"
+                  min="15"
+                  max="3600"
+                  value="180"
+                  class="input mono"
+                  style="max-width: 150px"
+                />
+                <span class="small muted">seconds (15 – 3600s)</span>
+              </div>
+            </div>
+
+            <div id="start-error" class="error-banner hidden"></div>
+
+            <div class="field">
+              <button id="start-quiz-btn" type="button" class="btn btn-primary btn-block">
+                Start Quiz Now
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <h2 class="card-title" style="font-size: 19px">Student Lobby</h2>
+                <p class="card-subtitle">Students appear here live as they enter their name.</p>
+              </div>
+              <span class="chip">
+                <strong id="lobby-student-count">0</strong> Joined
+              </span>
+            </div>
+
+            <div id="lobby-roster" class="roster-grid" style="margin-top: 18px"></div>
+            <p id="lobby-empty" class="small muted" style="margin-top: 18px">
+              No students have joined yet. Share the Student Join Link above so students can enter their name.
+            </p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px">
+          <div class="row-between" style="margin-bottom: 14px">
+            <div>
+              <h2 class="card-title" style="font-size: 19px">Sample Quiz Questions (10 MCQs)</h2>
+              <p class="card-subtitle">Each question has 3 options. Correct answers are hidden from students until time ends.</p>
+            </div>
+            <button id="toggle-preview-btn" type="button" class="btn btn-ghost btn-sm">
+              Hide Preview
+            </button>
+          </div>
+          <div id="teacher-question-preview" class="questions-stack"></div>
+        </div>
+      </section>
+
+      <!-- 3. Teacher Live Monitor View -->
+      <section id="view-running" class="hidden">
+        <div class="card" style="margin-bottom: 20px">
+          <div class="row-between">
+            <div>
+              <span class="tag tag-green">Live Session</span>
+              <h1 class="card-title" style="margin-top: 8px">Quiz in Progress</h1>
+              <p class="card-subtitle">
+                Responses are being recorded in real time. Top 10 scorers will appear once time ends.
+              </p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+              <div id="teacher-live-timer" class="timer-box mono">03:00</div>
+              <button id="end-quiz-btn" type="button" class="btn btn-danger">
+                End Quiz Now
+              </button>
+            </div>
+          </div>
+          <div class="progress-track" style="margin-top: 18px">
+            <div id="teacher-time-bar" class="progress-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Joined Students</div>
+            <div id="live-joined" class="kpi-value mono">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Submitted</div>
+            <div id="live-submitted" class="kpi-value mono" style="color: var(--emerald)">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Still Solving</div>
+            <div id="live-in-progress" class="kpi-value mono" style="color: var(--primary)">0</div>
+          </div>
+        </div>
+
+        <div class="card card-compact">
+          <h2 style="margin: 0 0 14px; font-size: 18px">Live Student Progress</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Progress</th>
+                  <th>Status</th>
+                  <th>Time Taken</th>
+                </tr>
+              </thead>
+              <tbody id="live-students-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Teacher Final Results & Top 10 Scorers View -->
+      <section id="view-ended" class="hidden">
+        <div class="row-between" style="margin-bottom: 18px">
+          <div>
+            <h1 class="card-title" style="font-size: 26px">Top 10 Scorers</h1>
+            <p class="card-subtitle">
+              Ranked 1st by <strong>Accuracy</strong>, 2nd by <strong>Time Taken</strong> to solve.
+            </p>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <button id="export-csv-btn" type="button" class="btn btn-ghost">
+              Export CSV
+            </button>
+            <button id="reset-quiz-btn" type="button" class="btn btn-primary">
+              Start New Quiz Session
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Participants</div>
+            <div id="end-total" class="kpi-value mono">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Submitted on Time</div>
+            <div id="end-submitted" class="kpi-value mono">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Average Accuracy</div>
+            <div id="end-avg-acc" class="kpi-value mono" style="color: var(--emerald)">0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Average Time</div>
+            <div id="end-avg-time" class="kpi-value mono">00:00.0</div>
+          </div>
+        </div>
+
+        <div id="podium-grid" class="podium-grid hidden"></div>
+
+        <div class="card card-compact">
+          <div class="row-between" style="margin-bottom: 14px">
+            <h2 style="margin: 0; font-size: 18px">Top 10 Leaderboard</h2>
+            <span class="small muted">Showing up to top 10 scorers</span>
+          </div>
+
+          <div id="leaderboard-empty" class="info-banner hidden">
+            No students participated in this quiz session.
+          </div>
+
+          <div id="leaderboard-table-wrap" class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Student Name</th>
+                  <th>Accuracy</th>
+                  <th>Score</th>
+                  <th>Time Taken</th>
+                  <th>Submission</th>
+                </tr>
+              </thead>
+              <tbody id="top10-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/js/config.js"></script>
+    <script type="module" src="/js/teacher.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "classroom-quiz-portal",
+  "version": "1.0.0",
+  "description": "Live classroom MCQ quiz portal with teacher-controlled start, student name-only entry, and accuracy-then-time ranking.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:vercel": "node scripts/build-student-vercel.js",
+    "test": "node --test tests/quiz.test.js"
+  },
+  "keywords": ["quiz", "education", "mcq", "leaderboard"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "ws": "^8.19.0"
+  }
+}
